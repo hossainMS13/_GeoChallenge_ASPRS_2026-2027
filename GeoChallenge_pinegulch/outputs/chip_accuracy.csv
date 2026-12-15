@@ -1,0 +1,3 @@
+"","mapped_ha","reference_ha","correct_ha","union_ha","extra_ha","missed_ha","precision","recall","IoU"
+"Step 7 - detected burn area",45706.4,55917.8,45610,56014.2,96.4,10307.8,0.9979,0.8157,0.8143
+"Step 8 - final fire perimeter",51669.48,55917.8,51573.08,56014.2,96.4,4344.72,0.9981,0.9223,0.9207

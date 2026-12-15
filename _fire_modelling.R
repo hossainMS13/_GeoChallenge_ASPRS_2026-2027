@@ -242,28 +242,28 @@ if (!is.null(REF_FILE)) {
   plot(ref_v, add = TRUE)
 }
 
-# global(is.na(pre[["B12"]]),  "sum")    # gap cells in the pre-fire image
-# global(is.na(post[["B12"]]), "sum")    # gap cells in the post-fire image
-# library(terra)
-# 
-# # Identify gap cells (NA = gap)
-# pre_gap  <- is.na(pre[["B8A"]])
-# post_gap <- is.na(post[["B8A"]])
-# 
-# # Plot side by side
-# par(mfrow = c(1, 2))
-# 
-# plot(pre_gap,
-#      main = "Pre-fire gaps",
-#      col = c("lightgreen", "red"),
-#      legend = FALSE)
-# 
-# plot(post_gap,
-#      main = "Post-fire gaps",
-#      col = c("lightgreen", "red"),
-#      legend = FALSE)
-# 
-# par(mfrow = c(1, 1))
+global(is.na(pre[["B12"]]),  "sum")    # gap cells in the pre-fire image
+global(is.na(post[["B12"]]), "sum")    # gap cells in the post-fire image
+library(terra)
+
+# Identify gap cells (NA = gap)
+pre_gap  <- is.na(pre[["B8A"]])
+post_gap <- is.na(post[["B8A"]])
+
+# Plot side by side
+par(mfrow = c(1, 2))
+
+plot(pre_gap,
+     main = "Pre-fire gaps",
+     col = c("lightgreen", "red"),
+     legend = FALSE)
+
+plot(post_gap,
+     main = "Post-fire gaps",
+     col = c("lightgreen", "red"),
+     legend = FALSE)
+
+par(mfrow = c(1, 1))
 
 # ---- Raw vs filled: three-panel comparison ----
 plot_raw_filled <- function(raw, filled, model_name, zoom = NULL) {
@@ -291,3 +291,69 @@ plot_raw_filled(perim_B_raw, perim_B, "Model B")
 
 # Same for Model A
 plot_raw_filled(perim_A_raw, perim_A, "Model A")
+
+
+
+# ================= MODEL B: ONE-AT-A-TIME SENSITIVITY / TUNING =================
+X  <- values(feat); ok <- which(complete.cases(X))
+set.seed(42); idx <- sample(ok, min(N_SAMPLE, length(ok)))
+mu <- colMeans(X[idx, ]); sdv <- apply(X[idx, ], 2, sd)
+Xs <- sweep(sweep(X[ok, ], 2, mu), 2, sdv, "/")
+dn_ok <- X[ok, "dNBR"]; rm(X); gc()
+samp <- match(idx, ok)
+
+cluster_map <- function(k) {
+  set.seed(42)
+  km <- kmeans(Xs[samp, ], centers = k, nstart = 10, iter.max = 100)
+  best <- rep(Inf, nrow(Xs)); lab <- integer(nrow(Xs))
+  for (j in seq_len(k)) {
+    dk <- rowSums(sweep(Xs, 2, km$centers[j, ])^2)
+    u <- dk < best; lab[u] <- j; best[u] <- dk[u]
+  }
+  v <- rep(NA_integer_, ncell(dnbr)); v[ok] <- lab
+  list(lab = lab,
+       clus = mask(focal(setValues(rast(dnbr), v), 3, "modal", na.rm = TRUE),
+                   burnable, maskvalues = 0))
+}
+
+empty <- setNames(rep(NA_real_, 9), c("mapped_ha","reference_ha","intersection","union",
+                                      "commission","omission","precision","recall","IoU"))
+run_B <- function(cmo, seed_pctl, close_px, min_ha) {
+  cmn <- tapply(dn_ok, cmo$lab, mean)
+  ids <- as.integer(names(cmn)[cmn > thr])
+  if (length(ids) == 0) return(empty)
+  cand  <- cmo$clus %in% ids
+  s_thr <- quantile(dn_ok[cmo$lab %in% ids], seed_pctl)
+  seeds <- (dnbr > s_thr) & cand
+  CLOSE_PX <<- close_px; MIN_HA <<- min_ha          # used inside clean() and to_perimeter()
+  p <- tryCatch(fill_holes(to_perimeter(clean(cand), "tune", seed = seeds)),
+                error = function(e) NULL)
+  if (is.null(p)) empty else validate(p)
+}
+
+defaults <- list(k = 5, seed = 0.75, close = 3, minha = 10)
+tests    <- list(k = c(3, 4, 6, 7), seed = c(0.5, 0.9), close = c(2, 4), minha = c(5, 20))
+
+cache <- list(); rows <- list()
+get_cm <- function(k) {
+  key <- as.character(k)
+  if (is.null(cache[[key]])) cache[[key]] <<- cluster_map(k)
+  cache[[key]]
+}
+run_one <- function(name, p) {
+  cat("Running", name, "\n")
+  r <- run_B(get_cm(p$k), p$seed, p$close, p$minha)
+  rows[[name]] <<- c(k = p$k, seed = p$seed, close = p$close, minha = p$minha,
+                     r[c("mapped_ha", "precision", "recall", "IoU")])
+}
+
+run_one("default", defaults)
+for (par in names(tests)) for (val in tests[[par]]) {
+  p <- defaults; p[[par]] <- val
+  run_one(paste0(par, "=", val), p)
+}
+CLOSE_PX <- 3; MIN_HA <- 10                          # restore defaults
+
+sens <- do.call(rbind, rows)
+print(round(sens, 3))
+write.csv(sens, file.path(OUT_DIR, paste0(SITE, "_sensitivity_B.csv")))
