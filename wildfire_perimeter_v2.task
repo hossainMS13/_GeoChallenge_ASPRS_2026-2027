@@ -1,0 +1,294 @@
+{
+  "schema": "envitask_3.3",
+  "name": "WildfirePerimeterV2",
+  "display_name": "Automated Wildfire Perimeter Mapping V2",
+  "description": "Multi-K consensus, two perimeter stages, optional reference crop and accuracy evaluation.",
+  "base_class": "ENVITaskFromProcedure",
+  "routine": "wildfire_perimeter_v2",
+  "revision": "2.0.0",
+  "parameters": [
+    {
+      "name": "pre_raster",
+      "display_name": "Pre-fire Sentinel-2 image",
+      "type": "ENVIRaster",
+      "description": "Aligned 12-band pre-fire GeoTIFF, R script band order, reflectance scaled by 10000.",
+      "direction": "input",
+      "required": true
+    },
+    {
+      "name": "post_raster",
+      "display_name": "Post-fire Sentinel-2 image",
+      "type": "ENVIRaster",
+      "description": "Aligned 12-band post-fire GeoTIFF, same grid and band order.",
+      "direction": "input",
+      "required": true
+    },
+    {
+      "name": "k_set",
+      "display_name": "K values",
+      "type": "String",
+      "description": "Comma-separated unique K values. Single K: use 5 and vote_min=1.",
+      "direction": "input",
+      "required": true,
+      "default": "4,5,6,7"
+    },
+    {
+      "name": "vote_min",
+      "display_name": "Vote min",
+      "type": "Long",
+      "description": "Minimum number of votes.",
+      "direction": "input",
+      "required": true,
+      "default": 3,
+      "min": 1,
+      "max": 20
+    },
+    {
+      "name": "min_ha",
+      "display_name": "Minimum region area (ha)",
+      "type": "Float",
+      "description": "Minimum connected burn component area in hectares.",
+      "direction": "input",
+      "required": true,
+      "default": 10.0,
+      "min": 0
+    },
+    {
+      "name": "open_px",
+      "display_name": "Opening radius (pixels)",
+      "type": "Long",
+      "description": "Square morphology kernel radius.",
+      "direction": "input",
+      "required": true,
+      "default": 1,
+      "min": 0,
+      "max": 20
+    },
+    {
+      "name": "close_px",
+      "display_name": "Closing radius (pixels)",
+      "type": "Long",
+      "description": "Square morphology kernel radius.",
+      "direction": "input",
+      "required": true,
+      "default": 3,
+      "min": 0,
+      "max": 20
+    },
+    {
+      "name": "thr_min",
+      "display_name": "Minimum dNBR threshold",
+      "type": "Float",
+      "description": "Lower bound on adaptive threshold.",
+      "direction": "input",
+      "required": true,
+      "default": 0.1,
+      "min": -2,
+      "max": 2
+    },
+    {
+      "name": "thr_max",
+      "display_name": "Maximum dNBR threshold",
+      "type": "Float",
+      "description": "Upper bound on adaptive threshold.",
+      "direction": "input",
+      "required": true,
+      "default": 0.35,
+      "min": -2,
+      "max": 2
+    },
+    {
+      "name": "seed_pctl",
+      "display_name": "Seed quantile",
+      "type": "Float",
+      "description": "Quantile of dNBR among raw consensus pixels.",
+      "direction": "input",
+      "required": true,
+      "default": 0.75,
+      "min": 0.01,
+      "max": 0.99
+    },
+    {
+      "name": "simplify_pixels",
+      "display_name": "Simplification tolerance (pixels)",
+      "type": "Float",
+      "description": "Douglas-Peucker tolerance, in x pixel widths. 0 disables.",
+      "direction": "input",
+      "required": true,
+      "default": 1.5,
+      "min": 0,
+      "max": 20
+    },
+    {
+      "name": "fill_holes",
+      "display_name": "Fill enclosed holes",
+      "type": "Bool",
+      "description": "Remove interior polygon rings, including enclosed water or missing data.",
+      "direction": "input",
+      "required": true,
+      "default": true
+    },
+    {
+      "name": "n_sample",
+      "display_name": "N sample",
+      "type": "Long",
+      "description": "Maximum training samples.",
+      "direction": "input",
+      "required": true,
+      "default": 50000,
+      "min": 2
+    },
+    {
+      "name": "rand_seed",
+      "display_name": "Rand seed",
+      "type": "Long",
+      "description": "IDL random seed.",
+      "direction": "input",
+      "required": true,
+      "default": 42,
+      "min": 1
+    },
+    {
+      "name": "n_start",
+      "display_name": "N start",
+      "type": "Long",
+      "description": "K-means initializations.",
+      "direction": "input",
+      "required": true,
+      "default": 10,
+      "min": 1
+    },
+    {
+      "name": "iter_max",
+      "display_name": "Iter max",
+      "type": "Long",
+      "description": "Maximum Lloyd iterations per start.",
+      "direction": "input",
+      "required": true,
+      "default": 100,
+      "min": 1
+    },
+    {
+      "name": "reference_path",
+      "display_name": "Reference path",
+      "type": "String",
+      "description": "Optional reference polygon shapefile full path; NONE skips validation.",
+      "direction": "input",
+      "required": true,
+      "default": "NONE"
+    },
+    {
+      "name": "clip_to_reference",
+      "display_name": "Clip to reference",
+      "type": "Bool",
+      "description": "Crop input pair to reference extent plus buffer. Requires reference path.",
+      "direction": "input",
+      "required": true,
+      "default": false
+    },
+    {
+      "name": "clip_buf_m",
+      "display_name": "Clip buf m",
+      "type": "Float",
+      "description": "Buffer in metres if cropping is enabled.",
+      "direction": "input",
+      "required": true,
+      "default": 2500.0,
+      "min": 0
+    },
+    {
+      "name": "compare_k",
+      "display_name": "Compare k",
+      "type": "Bool",
+      "description": "Compare each K if reference supplied.",
+      "direction": "input",
+      "required": true,
+      "default": true
+    },
+    {
+      "name": "diagnostics",
+      "display_name": "Diagnostics",
+      "type": "Bool",
+      "description": "Write diagnostic GeoTIFFs and unlabeled PNG quicklooks beside final perimeter.",
+      "direction": "input",
+      "required": true,
+      "default": true
+    },
+    {
+      "name": "output_dnbr_uri",
+      "display_name": "dNBR raster filename",
+      "type": "ENVIURI",
+      "description": "Full output filename ending in .tif. Choose a new path.",
+      "direction": "input",
+      "required": true,
+      "auto_extension": ".tif"
+    },
+    {
+      "name": "output_dnbr",
+      "keyword": "result_dnbr",
+      "display_name": "dNBR raster",
+      "type": "ENVIRaster",
+      "description": "Reference to the saved dnbr raster.",
+      "direction": "output",
+      "required": true,
+      "uri_param": "output_dnbr_uri"
+    },
+    {
+      "name": "output_burn_uri",
+      "display_name": "Burn scar raster filename",
+      "type": "ENVIURI",
+      "description": "Full output filename ending in .tif. Choose a new path.",
+      "direction": "input",
+      "required": true,
+      "auto_extension": ".tif"
+    },
+    {
+      "name": "output_burn",
+      "keyword": "result_burn",
+      "display_name": "Burn scar raster",
+      "type": "ENVIRaster",
+      "description": "0/1 rasterized final perimeter; can contain reconstructed gaps.",
+      "direction": "output",
+      "required": true,
+      "uri_param": "output_burn_uri"
+    },
+    {
+      "name": "output_detected_uri",
+      "display_name": "Detected burn shapefile filename",
+      "type": "ENVIURI",
+      "description": "Full output filename ending in .shp. Choose a new path.",
+      "direction": "input",
+      "required": true,
+      "auto_extension": ".shp"
+    },
+    {
+      "name": "output_detected",
+      "keyword": "result_detected",
+      "display_name": "Detected burn polygons",
+      "type": "ENVIVector",
+      "description": "Step 7 polygons before hole removal.",
+      "direction": "output",
+      "required": true,
+      "uri_param": "output_detected_uri"
+    },
+    {
+      "name": "output_vector_uri",
+      "display_name": "Wildfire perimeter filename",
+      "type": "ENVIURI",
+      "description": "Full output filename ending in .shp. Choose a new path.",
+      "direction": "input",
+      "required": true,
+      "auto_extension": ".shp"
+    },
+    {
+      "name": "output_vector",
+      "keyword": "result_vector",
+      "display_name": "Wildfire perimeter",
+      "type": "ENVIVector",
+      "description": "Reference to the saved wildfire perimeter.",
+      "direction": "output",
+      "required": true,
+      "uri_param": "output_vector_uri"
+    }
+  ]
+}

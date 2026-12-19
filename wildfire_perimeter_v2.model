@@ -1,0 +1,302 @@
+{
+  "schema": "envimodel_1.0",
+  "nodes": [
+    {
+      "display_name": "Input Parameters",
+      "location": [
+        1200,
+        1500
+      ],
+      "name": "parameters_1",
+      "type": "inputparameters",
+      "parameters": [
+        {
+          "name": "PRE_RASTER",
+          "display_name": "Pre-fire Sentinel-2 image",
+          "description": "Aligned 12-band pre-fire GeoTIFF, R script band order, reflectance scaled by 10000.",
+          "type": "ENVIRASTER"
+        },
+        {
+          "name": "POST_RASTER",
+          "display_name": "Post-fire Sentinel-2 image",
+          "description": "Aligned 12-band post-fire GeoTIFF, same grid and band order.",
+          "type": "ENVIRASTER"
+        },
+        {
+          "name": "K_SET",
+          "display_name": "K values",
+          "description": "Comma-separated unique K values. Single K: use 5 and vote_min=1.",
+          "type": "STRING"
+        },
+        {
+          "name": "VOTE_MIN",
+          "display_name": "Vote min",
+          "description": "Minimum number of votes.",
+          "type": "LONG"
+        },
+        {
+          "name": "REFERENCE_PATH",
+          "display_name": "Reference path",
+          "description": "Optional reference polygon shapefile full path; NONE skips validation.",
+          "type": "STRING"
+        },
+        {
+          "name": "CLIP_TO_REFERENCE",
+          "display_name": "Clip to reference",
+          "description": "Crop input pair to reference extent plus buffer. Requires reference path.",
+          "type": "BOOL"
+        },
+        {
+          "name": "CLIP_BUF_M",
+          "display_name": "Clip buf m",
+          "description": "Buffer in metres if cropping is enabled.",
+          "type": "FLOAT"
+        },
+        {
+          "name": "COMPARE_K",
+          "display_name": "Compare k",
+          "description": "Compare each K if reference supplied.",
+          "type": "BOOL"
+        },
+        {
+          "name": "DIAGNOSTICS",
+          "display_name": "Diagnostics",
+          "description": "Write diagnostic GeoTIFFs and unlabeled PNG quicklooks beside final perimeter.",
+          "type": "BOOL"
+        },
+        {
+          "name": "OUTPUT_DNBR_URI",
+          "display_name": "dNBR raster filename",
+          "description": "Full output filename ending in .tif. Choose a new path.",
+          "type": "ENVIURI"
+        },
+        {
+          "name": "OUTPUT_BURN_URI",
+          "display_name": "Burn scar raster filename",
+          "description": "Full output filename ending in .tif. Choose a new path.",
+          "type": "ENVIURI"
+        },
+        {
+          "name": "OUTPUT_DETECTED_URI",
+          "display_name": "Detected burn shapefile filename",
+          "description": "Full output filename ending in .shp. Choose a new path.",
+          "type": "ENVIURI"
+        },
+        {
+          "name": "OUTPUT_VECTOR_URI",
+          "display_name": "Wildfire perimeter filename",
+          "description": "Full output filename ending in .shp. Choose a new path.",
+          "type": "ENVIURI"
+        }
+      ]
+    },
+    {
+      "display_name": "Automated Wildfire Perimeter Mapping V2",
+      "location": [
+        1530,
+        1500
+      ],
+      "name": "task_1",
+      "type": "task",
+      "envitask": {
+        "name": "WildfirePerimeterV2",
+        "static_input": {
+          "min_ha": 10.0,
+          "open_px": 1,
+          "close_px": 3,
+          "thr_min": 0.1,
+          "thr_max": 0.35,
+          "seed_pctl": 0.75,
+          "simplify_pixels": 1.5,
+          "fill_holes": true,
+          "n_sample": 50000,
+          "rand_seed": 42,
+          "n_start": 10,
+          "iter_max": 100
+        },
+        "revision": "2.0.0"
+      }
+    },
+    {
+      "display_name": "Output Parameters",
+      "location": [
+        1900,
+        1500
+      ],
+      "name": "parameters_2",
+      "type": "outputparameters"
+    }
+  ],
+  "edges": [
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "pre_raster"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "pre_raster"
+      ]
+    },
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "post_raster"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "post_raster"
+      ]
+    },
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "k_set"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "k_set"
+      ]
+    },
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "vote_min"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "vote_min"
+      ]
+    },
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "reference_path"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "reference_path"
+      ]
+    },
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "clip_to_reference"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "clip_to_reference"
+      ]
+    },
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "clip_buf_m"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "clip_buf_m"
+      ]
+    },
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "compare_k"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "compare_k"
+      ]
+    },
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "diagnostics"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "diagnostics"
+      ]
+    },
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "output_dnbr_uri"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "output_dnbr_uri"
+      ]
+    },
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "output_burn_uri"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "output_burn_uri"
+      ]
+    },
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "output_detected_uri"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "output_detected_uri"
+      ]
+    },
+    {
+      "from_node": "parameters_1",
+      "from_parameters": [
+        "output_vector_uri"
+      ],
+      "to_node": "task_1",
+      "to_parameters": [
+        "output_vector_uri"
+      ]
+    },
+    {
+      "from_node": "task_1",
+      "from_parameters": [
+        "output_dnbr"
+      ],
+      "to_node": "parameters_2",
+      "to_parameters": [
+        "output_dnbr"
+      ]
+    },
+    {
+      "from_node": "task_1",
+      "from_parameters": [
+        "output_burn"
+      ],
+      "to_node": "parameters_2",
+      "to_parameters": [
+        "output_burn"
+      ]
+    },
+    {
+      "from_node": "task_1",
+      "from_parameters": [
+        "output_detected"
+      ],
+      "to_node": "parameters_2",
+      "to_parameters": [
+        "output_detected"
+      ]
+    },
+    {
+      "from_node": "task_1",
+      "from_parameters": [
+        "output_vector"
+      ],
+      "to_node": "parameters_2",
+      "to_parameters": [
+        "output_vector"
+      ]
+    }
+  ]
+}
